@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# School Management System
 
-## Getting Started
+A production-oriented, multi-school-ready school management platform for Indian schools.
 
-First, run the development server:
+## Technology
+
+- Next.js 16 App Router
+- React 19
+- TypeScript strict mode
+- Tailwind CSS
+- Prisma 6
+- Supabase-managed PostgreSQL
+- PostgreSQL Row-Level Security
+- Zod
+- Auth.js/NextAuth
+- Argon2id
+- Resend
+
+## Prerequisites
+
+- Node.js 22 or newer
+- npm
+- Git
+- Supabase project
+- GitHub account for CI/CD
+- Vercel account for deployment
+
+## Local Setup
 
 ```bash
+npm install
+cp .env.example .env
+npm run db:generate
+npm run db:migrate:dev
+npm run db:seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Set real non-secret development values in `.env`. Never commit it.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+For a local administrator, set `SEED_ADMIN_EMAIL` and a password of at least 12 characters in `.env`. The seed script creates the account only when both values are configured.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Database
 
-## Learn More
+```bash
+npm run db:validate
+npm run db:generate
+npm run db:migrate:dev
+npm run db:seed
+npm run db:studio
+```
 
-To learn more about Next.js, take a look at the following resources:
+For Supabase serverless use a pooled `DATABASE_URL` and direct `DIRECT_DATABASE_URL` for migrations. Use a least-privileged application role for runtime queries and a separate privileged role for migrations.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Apply `prisma/rls/phase1-tenant-isolation.sql` after the Prisma schema migration. RLS testing requires a non-privileged application role and transaction-local security context setup.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Apply `prisma/rls/phase2-auth-roles.sql` to create the dedicated `sms_auth` and `sms_app` roles and grants. Configure `AUTH_DATABASE_URL` with a login for `sms_auth`; runtime tenant queries use `DATABASE_URL` with `sms_app`.
 
-## Deploy on Vercel
+## Authentication
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- Login is available at `/login`.
+- Password reset is available at `/forgot-password`.
+- Email verification is available at `/verify-email`.
+- Protected dashboard access is available at `/dashboard`.
+- Auth.js uses credentials authentication and an encrypted JWT cookie with server-side session revocation records in PostgreSQL.
+- Passwords are hashed with Argon2id.
+- Password reset and verification tokens are stored as hashes.
+- Login attempts are rate-limited and accounts lock temporarily after repeated failures.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Verification
+
+```bash
+npm run db:validate
+npm run db:generate
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+The health endpoint is available at `/api/health`.
+
+## External Setup
+
+Supabase credentials are required for database and Storage operations. Razorpay, email, VAPID, GitHub, and Vercel credentials are not required for Phase 1 but are listed in `.env.example`.
+
+## Development Boundary
+
+Phase 2 authentication, authorization, tenant security, and account recovery are implemented. Academic modules, payments, PWA features, and deployment actions remain for later approved phases.
