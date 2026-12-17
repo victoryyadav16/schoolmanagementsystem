@@ -153,35 +153,49 @@ export async function updateAccountStatus(rawInput: unknown) {
     where: {
       schoolId: session.user.schoolId,
       userId: input.userId,
-      isActive: true,
     },
     select: { id: true },
   });
 
   if (!targetMembership) {
-    throw new Error("The user is not an active member of this school.");
+    throw new Error("The user is not a member of this school.");
   }
 
   const updated = await authPrisma.$transaction(async (transaction) => {
-    const user = await transaction.user.update({
-      where: { id: input.userId },
+    const membership = await transaction.schoolMembership.update({
+      where: {
+        schoolId_userId: {
+          schoolId: session.user.schoolId,
+          userId: input.userId,
+        },
+      },
       data: {
-        accountStatus: input.accountStatus,
         isActive: input.accountStatus === "ACTIVE",
-        ...(input.accountStatus !== "ACTIVE"
-          ? { lockedUntil: null }
-          : {}),
+        leftAt: input.accountStatus === "ACTIVE" ? null : new Date(),
       },
     });
 
     if (input.accountStatus !== "ACTIVE") {
+      await transaction.userRoleAssignment.updateMany({
+        where: {
+          schoolId: session.user.schoolId,
+          userId: input.userId,
+          isActive: true,
+        },
+        data: { isActive: false },
+      });
+
       await transaction.session.updateMany({
-        where: { userId: input.userId, revokedAt: null },
+        where: {
+          userId: input.userId,
+          activeSchoolId: session.user.schoolId,
+          revokedAt: null,
+        },
         data: { revokedAt: new Date() },
       });
     }
 
-    return user;
+    return membership;
   });
 
   await withDatabaseSecurityContext(
@@ -207,8 +221,8 @@ export async function updateAccountStatus(rawInput: unknown) {
   );
 
   return {
-    id: updated.id,
-    accountStatus: updated.accountStatus,
+    id: input.userId,
+    accountStatus: input.accountStatus,
     isActive: updated.isActive,
   };
 }

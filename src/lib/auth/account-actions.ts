@@ -43,12 +43,22 @@ export async function requestPasswordReset(rawInput: unknown) {
   const tokenHash = hashToken(token);
   const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
-  await authPrisma.passwordResetToken.create({
-    data: {
-      userId: user.id,
-      tokenHash,
-      expiresAt,
-    },
+  await authPrisma.$transaction(async (transaction) => {
+    await transaction.passwordResetToken.updateMany({
+      where: {
+        userId: user.id,
+        usedAt: null,
+      },
+      data: { usedAt: new Date() },
+    });
+
+    await transaction.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash,
+        expiresAt,
+      },
+    });
   });
 
   const baseUrl =
@@ -91,27 +101,46 @@ export async function resetPassword(rawInput: unknown) {
 
   const passwordHash = await hashPassword(parsed.data.password);
 
-  await authPrisma.$transaction([
-    authPrisma.user.update({
+  await authPrisma.$transaction(async (transaction) => {
+    const consumed = await transaction.passwordResetToken.updateMany({
+      where: {
+        id: resetToken.id,
+        userId: resetToken.userId,
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      data: { usedAt: new Date() },
+    });
+
+    if (consumed.count !== 1) {
+      throw new Error("The reset link is invalid or has expired.");
+    }
+
+    await transaction.passwordResetToken.updateMany({
+      where: {
+        userId: resetToken.userId,
+        usedAt: null,
+      },
+      data: { usedAt: new Date() },
+    });
+
+    await transaction.user.update({
       where: { id: resetToken.userId },
       data: {
         passwordHash,
         failedLoginAttempts: 0,
         lockedUntil: null,
       },
-    }),
-    authPrisma.passwordResetToken.update({
-      where: { id: resetToken.id },
-      data: { usedAt: new Date() },
-    }),
-    authPrisma.session.updateMany({
+    });
+
+    await transaction.session.updateMany({
       where: {
         userId: resetToken.userId,
         revokedAt: null,
       },
       data: { revokedAt: new Date() },
-    }),
-  ]);
+    });
+  });
 }
 
 export async function requestEmailVerification(rawInput: unknown) {
