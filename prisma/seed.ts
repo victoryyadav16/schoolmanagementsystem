@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type Permission } from "@prisma/client";
 import { hash } from "@node-rs/argon2";
 import {
   permissionNames,
@@ -74,7 +74,7 @@ async function main() {
 
   const allPermissions = await prisma.permission.findMany();
   const permissionIds = new Map(
-    allPermissions.map((permission) => [
+    allPermissions.map((permission: Permission) => [
       `${permission.resource}.${permission.action}`,
       permission.id,
     ])
