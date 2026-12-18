@@ -1,0 +1,11 @@
+{
+  "json.schemas": [
+    {
+      "fileMatch": [
+        "/supabase/config.json",
+        "/supabase/config.jsonc"
+      ],
+      "url": "https://supabase.com/schemas/config/v1.json"
+    }
+  ]
+}
