@@ -8,8 +8,8 @@ const globalForAuthPrisma = globalThis as unknown as {
 
 function createAuthPrisma() {
   const url =
-    process.env.AUTH_DATABASE_URL ??
     process.env.DATABASE_URL ??
+    process.env.AUTH_DATABASE_URL ??
     "postgresql://placeholder:placeholder@localhost:5432/sms";
 
   return new PrismaClient({
